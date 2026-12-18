@@ -39,6 +39,16 @@ interface FollowupRow {
   pending_step: number | null;
   reminder_at: number | null;
   reminder_sent_at: number | null;
+  resume_base64?: string | null;
+}
+
+function decodeBase64Bytes(base64: string): Uint8Array {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
 }
 
 function header(
@@ -360,7 +370,7 @@ async function createDueDrafts(
 ): Promise<void> {
   const due = await env.DB.prepare(
     `SELECT id, chat_id, details_json, state, current_step, thread_id, due_at,
-       pending_draft_id, pending_step, reminder_at, reminder_sent_at
+       pending_draft_id, pending_step, reminder_at, reminder_sent_at, resume_base64
      FROM followups WHERE state = 'active' AND pending_draft_id IS NULL AND due_at <= ?
        AND (test_mode = 0 OR ? = 1)
      ORDER BY due_at LIMIT 4`,
@@ -403,9 +413,13 @@ async function createDueDrafts(
           .replace(/^(\s*re:\s*)+/i, "")
           .trim()
           .toLowerCase();
+      const followupSubject =
+        details.custom_subject && originalSubject
+          ? `Re: ${originalSubject.replace(/^(\s*re:\s*)+/i, "").trim()}`
+          : rendered.subject;
       if (
         !originalSubject ||
-        normalizeSubject(rendered.subject) !== normalizeSubject(originalSubject)
+        normalizeSubject(followupSubject) !== normalizeSubject(originalSubject)
       ) {
         throw new Error(
           "Follow-up subject must match the original email subject.",
@@ -419,11 +433,19 @@ async function createDueDrafts(
       );
       if (!quotedHistory.length)
         throw new Error("No sent message history was found for this thread.");
+      const customResume =
+        step === 2 && row.resume_base64
+          ? {
+              name: "resume.pdf",
+              mimeType: "application/pdf",
+              bytes: decodeBase64Bytes(row.resume_base64),
+            }
+          : undefined;
       createAttempted = true;
       const draftId = await createTrackedDraftFromDrive(
         env,
         details.email!,
-        rendered.subject,
+        followupSubject,
         rendered.body,
         accessToken,
         {
@@ -434,6 +456,7 @@ async function createDueDrafts(
         },
         step === 2,
         quotedHistory,
+        customResume,
       );
       const reminderAt = now + DAY;
       await env.DB.prepare(

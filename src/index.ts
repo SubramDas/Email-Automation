@@ -1,3 +1,4 @@
+import { handleCreateDraftApi } from "./api";
 import { missingConfiguration } from "./config";
 import { processTelegramUpdate } from "./conversation";
 import type { Env, TelegramUpdate } from "./types";
@@ -16,6 +17,10 @@ const worker: ExportedHandler<Env> = {
         { ready: missing.length === 0, missingConfiguration: missing },
         { status: missing.length === 0 ? 200 : 503 },
       );
+    }
+
+    if (request.method === "POST" && url.pathname === "/api/drafts") {
+      return handleCreateDraftApi(request, env);
     }
 
     if (request.method === "POST" && url.pathname === "/telegram/webhook") {

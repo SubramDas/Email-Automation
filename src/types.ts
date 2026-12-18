@@ -3,6 +3,7 @@ export interface Env {
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_WEBHOOK_SECRET?: string;
   ALLOWED_TELEGRAM_USER_ID?: string;
+  API_BEARER_TOKEN?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   GOOGLE_REFRESH_TOKEN?: string;
@@ -20,6 +21,7 @@ export interface RequestDetails {
   company?: string;
   job_title?: string;
   job_id?: string;
+  custom_subject?: string;
 }
 
 export interface TelegramUpdate {

@@ -424,6 +424,33 @@ export async function createTrackedOriginalDraftFromDrive(
   return { ...draft, historyCursor };
 }
 
+export async function createTrackedCustomOriginalDraft(
+  env: Env,
+  recipient: string,
+  subject: string,
+  body: string,
+  trackingId: string,
+  customResume?: { name: string; mimeType: string; bytes: Uint8Array },
+): Promise<{ draftId: string; threadId: string; historyCursor: string }> {
+  const accessToken = await googleAccessToken(env);
+  const historyCursor = await getGmailHistoryId(accessToken);
+  const resume =
+    customResume ??
+    (await loadDriveFile(env, env.DRIVE_RESUME_FILE_ID!, accessToken));
+  const draft = await createGmailDraft(
+    recipient,
+    subject,
+    body,
+    resume,
+    accessToken,
+    {
+      id: trackingId,
+      step: 0,
+    },
+  );
+  return { ...draft, historyCursor };
+}
+
 export async function createTrackedDraftFromDrive(
   env: Env,
   recipient: string,
@@ -433,9 +460,11 @@ export async function createTrackedDraftFromDrive(
   tracking: { id: string; step: number; threadId?: string; inReplyTo?: string },
   attachResume: boolean,
   quotedHistory: QuotedMessage[] = [],
+  customResume?: { name: string; mimeType: string; bytes: Uint8Array },
 ): Promise<string> {
   const resume = attachResume
-    ? await loadDriveFile(env, env.DRIVE_RESUME_FILE_ID!, accessToken)
+    ? (customResume ??
+      (await loadDriveFile(env, env.DRIVE_RESUME_FILE_ID!, accessToken)))
     : undefined;
   return (
     await createGmailDraft(
